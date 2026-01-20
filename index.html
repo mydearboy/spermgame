@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Journey to Life - Educational Game</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            /* Biological Pink Background */
+            background-color: #ffc0cb; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #4a001a;
+        }
+        h1 { margin-bottom: 10px; text-shadow: 1px 1px 2px white; }
+        #game-container {
+            position: relative;
+            border: 8px solid #db7093;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            /* Textured background for the "tract" */
+            background-color: #ffb6c1;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            pointer-events: none;
+            font-size: 1.2em;
+            background: rgba(255,255,255,0.4);
+            padding: 5px 10px;
+            border-radius: 8px;
+        }
+        .fact-box {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            max-width: 85%;
+            text-align: center;
+            border: 3px solid #c71585;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            display: none;
+            z-index: 10;
+        }
+        .controls {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 0.9em;
+            color: #6d1b3b;
+            background: rgba(255,255,255,0.3);
+            padding: 10px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Fertilization Journey</h1>
+    
+    <div id="game-container">
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+        <div id="ui-layer">
+            <strong>Successful Missions: <span id="score">0</span></strong>
+        </div>
+        <div id="fact-box" class="fact-box"></div>
+    </div>
+
+    <div class="controls">
+        Use <b>Arrow Keys</b> or <b>WASD</b> to guide the sperm.<br>
+        Reach the Ovum to fertilize and learn!
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+        const factBox = document.getElementById("fact-box");
+
+        const gridSize = 20;
+        let score = 0;
+        let gameRunning = true;
+
+        let sperm = {
+            x: 100,
+            y: 200,
+            dx: gridSize,
+            dy: 0,
+            tail: [] 
+        };
+
+        let ovum = { x: 0, y: 0 };
+
+        const facts = [
+            "Fact: Only one sperm out of millions typically fertilizes an egg.",
+            "Fact: Sperm can travel about 3-6 inches per hour to reach their goal.",
+            "Fact: Once a sperm enters the egg, the egg's surface hardens to block others.",
+            "Fact: The sperm carries genetic material that determines biological traits.",
+            "Fact: A sperm cell is the smallest cell in the human body!",
+            "Fact: The egg (ovum) is the largest cell in the human body."
+        ];
+
+        function init() {
+            spawnOvum();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function spawnOvum() {
+            ovum.x = Math.floor(Math.random() * (canvas.width / gridSize)) * gridSize;
+            ovum.y = Math.floor(Math.random() * (canvas.height / gridSize)) * gridSize;
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            setTimeout(() => {
+                clearCanvas();
+                drawOvum();
+                moveSperm();
+                drawSperm();
+                checkCollision();
+                requestAnimationFrame(gameLoop);
+            }, 80); 
+        }
+
+        function clearCanvas() {
+            // Draw subtle texture on background
+            ctx.fillStyle = "#ffb6c1";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Random speckles for "organic" look
+            ctx.fillStyle = "#ffc0cb";
+            for(let i=0; i<100; i+=20) {
+                for(let j=0; j<canvas.height; j+=20) {
+                   if((i+j)%3 === 0) ctx.fillRect(i*5, j, 2, 2);
+                }
+            }
+        }
+
+        function drawOvum() {
+            // Dark Pink Textured Ovum
+            let gradient = ctx.createRadialGradient(
+                ovum.x + gridSize, ovum.y + gridSize, 5,
+                ovum.x + gridSize, ovum.y + gridSize, gridSize * 1.5
+            );
+            gradient.addColorStop(0, "#ff1493"); // Deep Pink center
+            gradient.addColorStop(1, "#c71585"); // Medium Violet Red edge
+
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(ovum.x + gridSize, ovum.y + gridSize, gridSize * 1.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Add "Zona Pellucida" (outer layer) glow
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        function moveSperm() {
+            sperm.tail.unshift({x: sperm.x, y: sperm.y});
+            
+            // LOGIC: Tail gets longer as score increases
+            let maxTailLength = 5 + (score * 3); 
+            if (sperm.tail.length > maxTailLength) sperm.tail.pop();
+
+            sperm.x += sperm.dx;
+            sperm.y += sperm.dy;
+
+            if (sperm.x < 0) sperm.x = canvas.width - gridSize;
+            else if (sperm.x >= canvas.width) sperm.x = 0;
+            if (sperm.y < 0) sperm.y = canvas.height - gridSize;
+            else if (sperm.y >= canvas.height) sperm.y = 0;
+        }
+
+        function drawSperm() {
+            // Draw White Tail
+            ctx.strokeStyle = "white";
+            ctx.lineWidth = 4;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(sperm.x + gridSize/2, sperm.y + gridSize/2);
+            
+            sperm.tail.forEach((pos, index) => {
+                const wiggle = Math.sin(Date.now() / 80 + index) * (index + 2);
+                ctx.lineTo(pos.x + gridSize/2 + wiggle, pos.y + gridSize/2);
+            });
+            ctx.stroke();
+
+            // Draw White Head with shine
+            ctx.fillStyle = "white";
+            ctx.beginPath();
+            ctx.ellipse(sperm.x + gridSize/2, sperm.y + gridSize/2, 7, 10, (sperm.dx !== 0 ? Math.PI/2 : 0), 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function checkCollision() {
+            // Collision detection with a bit of buffer for the larger ovum
+            let dist = Math.sqrt(Math.pow(sperm.x - ovum.x, 2) + Math.pow(sperm.y - ovum.y, 2));
+            if (dist < gridSize * 1.5) {
+                score++;
+                scoreElement.innerText = score;
+                showFact();
+                spawnOvum();
+            }
+        }
+
+        function showFact() {
+            const randomFact = facts[Math.floor(Math.random() * facts.length)];
+            factBox.innerText = randomFact;
+            factBox.style.display = "block";
+            setTimeout(() => { factBox.style.display = "none"; }, 5000);
+        }
+
+        window.addEventListener("keydown", e => {
+            switch(e.key.toLowerCase()) {
+                case "arrowup": case "w": if(sperm.dy === 0) { sperm.dx = 0; sperm.dy = -gridSize; } break;
+                case "arrowdown": case "s": if(sperm.dy === 0) { sperm.dx = 0; sperm.dy = gridSize; } break;
+                case "arrowleft": case "a": if(sperm.dx === 0) { sperm.dx = -gridSize; sperm.dy = 0; } break;
+                case "arrowright": case "d": if(sperm.dx === 0) { sperm.dx = gridSize; sperm.dy = 0; } break;
+            }
+        });
+
+        init();
+    </script>
+</body>
+</html>
